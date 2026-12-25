@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format is based on
 
 _Nothing yet._
 
+## [1.4.2] - 2026-12-25
+
+### Fixed
+- `hvac_action` now reflects each room's own `heating_power_request` instead of also
+  consulting the home-wide `boiler_status` (#24). When one thermostat fired the boiler,
+  every climate entity in the home reported `heating` even though only one room had asked
+  for heat. Thermostats whose room has `heating_power_request: 0` now report `idle` while
+  another room heats.
+
 ## [1.4.1] - 2026-11-21
 
 ### Fixed

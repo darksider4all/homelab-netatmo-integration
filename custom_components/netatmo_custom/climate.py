@@ -292,24 +292,13 @@ class NetatmoThermostat(CoordinatorEntity, ClimateEntity):
         if self.hvac_mode == HVACMode.OFF:
             return HVACAction.OFF
 
-        # Check if currently heating.
+        # Check if this room is currently heating.
         # Netatmo returns heating_power_request as a percentage (0-100); >0 means
-        # the valve is open / heat is requested.
+        # the valve is open / heat is requested. The home-level boiler_status is
+        # deliberately NOT consulted: the boiler fires for whichever room asks,
+        # so it would report every thermostat as heating (#24).
         heating_power = status.get("heating_power_request", 0)
-
-        # Also check the home's boiler status (a thermostat with the boiler firing).
-        boiler_status = False
-        home_status = (
-            (self.coordinator.data or {}).get("home_status", {}).get("body", {}).get("home", {})
-        )
-        for module in home_status.get("modules", []):
-            if module.get("type") in ("NATherm1", "OTH", "OTM") and (
-                module.get("boiler_status") is True
-            ):
-                boiler_status = True
-                break
-
-        if heating_power > 0 or boiler_status:
+        if heating_power > 0:
             return HVACAction.HEATING
 
         return HVACAction.IDLE

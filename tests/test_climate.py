@@ -311,6 +311,102 @@ def test_hvac_action_idle_when_not_heating(home_status, homes_data):
     assert entity.hvac_action == HVACAction.IDLE
 
 
+def test_hvac_action_idle_when_other_room_fires_boiler(home_status, homes_data):
+    """A boiler firing for another room must not mark this room as heating (#24)."""
+    home_status["body"]["home"]["rooms"][0]["heating_power_request"] = 0
+    home_status["body"]["home"]["modules"][0]["boiler_status"] = True
+    entity = _make_entity(home_status, homes_data)
+    assert entity.hvac_action == HVACAction.IDLE
+
+
+async def test_multiple_rooms_keep_their_own_state(hass):
+    """Each climate entity must expose only its own room's state (#24)."""
+    rooms = [
+        {"id": "room-1", "name": "Kitchen", "module_ids": ["therm-1"]},
+        {"id": "room-2", "name": "Office", "module_ids": ["therm-2"]},
+        {"id": "room-3", "name": "Bedroom", "module_ids": ["therm-3"]},
+    ]
+    room_status = [
+        {
+            "id": "room-1",
+            "therm_setpoint_mode": "schedule",
+            "therm_setpoint_temperature": 19.0,
+            "therm_measured_temperature": 18.1,
+            "heating_power_request": 0,
+        },
+        {
+            "id": "room-2",
+            "therm_setpoint_mode": "manual",
+            "therm_setpoint_temperature": 22.0,
+            "therm_measured_temperature": 20.5,
+            "heating_power_request": 80,
+        },
+        {
+            "id": "room-3",
+            "therm_setpoint_mode": "schedule",
+            "therm_setpoint_temperature": 17.5,
+            "therm_measured_temperature": 17.9,
+            "heating_power_request": 0,
+        },
+    ]
+    modules = [
+        {"id": "therm-1", "type": "NATherm1", "name": "Kitchen", "boiler_status": False},
+        {"id": "therm-2", "type": "NATherm1", "name": "Office", "boiler_status": True},
+        {"id": "therm-3", "type": "NATherm1", "name": "Bedroom", "boiler_status": False},
+        {"id": "plug-1", "type": "NAPlug", "name": "Relay"},
+    ]
+    home_status = {
+        "status": "ok",
+        "body": {"home": {"id": "home-1", "rooms": room_status, "modules": modules}},
+    }
+    homes_data = {
+        "status": "ok",
+        "body": {
+            "homes": [
+                {
+                    "id": "home-1",
+                    "name": "Test Home",
+                    "rooms": rooms,
+                    "modules": [
+                        {"id": "therm-1", "type": "NATherm1", "name": "Kitchen"},
+                        {"id": "therm-2", "type": "NATherm1", "name": "Office"},
+                        {"id": "therm-3", "type": "NATherm1", "name": "Bedroom"},
+                        {"id": "plug-1", "type": "NAPlug", "name": "Relay"},
+                    ],
+                }
+            ]
+        },
+    }
+    coordinator = MagicMock()
+    coordinator.data = {"home_status": home_status, "homes_data": homes_data}
+    coordinator.consecutive_failures = 0
+    entry = MagicMock()
+    entry.runtime_data = SimpleNamespace(coordinator=coordinator, home_id="home-1", api=MagicMock())
+    added = []
+    await async_setup_entry(hass, entry, added.extend)
+
+    assert len(added) == 3
+    assert len({e.unique_id for e in added}) == 3
+    by_room = {e.extra_state_attributes["room_id"]: e for e in added}
+    assert set(by_room) == {"room-1", "room-2", "room-3"}
+
+    assert by_room["room-1"].current_temperature == 18.1
+    assert by_room["room-1"].target_temperature == 19.0
+    assert by_room["room-1"].extra_state_attributes["heating_power_request"] == 0
+    assert by_room["room-1"].hvac_action == HVACAction.IDLE
+
+    assert by_room["room-2"].current_temperature == 20.5
+    assert by_room["room-2"].target_temperature == 22.0
+    assert by_room["room-2"].extra_state_attributes["heating_power_request"] == 80
+    assert by_room["room-2"].hvac_action == HVACAction.HEATING
+    assert by_room["room-2"].hvac_mode == HVACMode.HEAT
+
+    assert by_room["room-3"].current_temperature == 17.9
+    assert by_room["room-3"].target_temperature == 17.5
+    assert by_room["room-3"].extra_state_attributes["heating_power_request"] == 0
+    assert by_room["room-3"].hvac_action == HVACAction.IDLE
+
+
 def test_extra_state_attributes(entity):
     """extra_state_attributes exposes room + coordinator health."""
     attrs = entity.extra_state_attributes

@@ -267,8 +267,31 @@ async def test_verification_retries_on_exception(home_status, homes_data, zero_d
 # --- Remaining entity property edge cases ---
 
 
-def test_icon_reflects_preset(entity):
-    """The icon follows the current preset (home in the default fixture)."""
+def test_icon_is_constant_regardless_of_preset(home_status, homes_data):
+    """The icon is fixed at mdi:home-thermometer across every preset (#26)."""
+    for mode, expected_preset in (
+        ("schedule", PRESET_HOME),
+        ("manual", PRESET_NONE),
+        ("away", PRESET_AWAY),
+        ("hg", PRESET_FROST_GUARD),
+    ):
+        _set_room_mode(home_status, mode)
+        entity = _make_entity(home_status, homes_data)
+        assert entity.preset_mode == expected_preset
+        assert entity.icon == "mdi:home-thermometer"
+
+
+def test_icon_independent_of_hvac_action(home_status, homes_data):
+    """The icon is constant whether the room is heating or idle (#26)."""
+    # Heating: the default fixture carries heating_power_request=50.
+    entity = _make_entity(home_status, homes_data)
+    assert entity.hvac_action == HVACAction.HEATING
+    assert entity.icon == "mdi:home-thermometer"
+
+    # Idle: no heating request.
+    home_status["body"]["home"]["rooms"][0]["heating_power_request"] = 0
+    entity = _make_entity(home_status, homes_data)
+    assert entity.hvac_action == HVACAction.IDLE
     assert entity.icon == "mdi:home-thermometer"
 
 

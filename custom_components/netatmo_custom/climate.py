@@ -135,20 +135,13 @@ def _get_room_status(data: dict, room_id: str) -> dict | None:
     return None
 
 
-PRESET_MODE_ICONS = {
-    PRESET_HOME: "mdi:home-thermometer",
-    PRESET_AWAY: "mdi:home-export-outline",
-    PRESET_FROST_GUARD: "mdi:snowflake-thermometer",
-    PRESET_NONE: "mdi:thermostat",
-}
-
-
 class NetatmoThermostat(CoordinatorEntity, ClimateEntity):
     """Netatmo thermostat climate entity."""
 
     PARALLEL_UPDATES = 0
     _attr_has_entity_name = True
     _attr_translation_key = "thermostat"
+    _attr_icon = "mdi:home-thermometer"
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = TEMP_STEP
     _attr_min_temp = MIN_TEMP
@@ -228,11 +221,6 @@ class NetatmoThermostat(CoordinatorEntity, ClimateEntity):
             PRESET_FROST_GUARD,
             PRESET_NONE,
         ]
-
-    @property
-    def icon(self) -> str:
-        """Return icon based on current preset mode."""
-        return PRESET_MODE_ICONS.get(self.preset_mode, "mdi:thermostat")
 
     @property
     def current_temperature(self) -> float | None:

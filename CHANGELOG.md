@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format is based on
 
 _Nothing yet._
 
+## [1.4.3] - 2026-12-26
+
+### Changed
+- The climate entity icon is now fixed at `mdi:home-thermometer` regardless of the
+  `preset_mode` / Netatmo setpoint mode (#26). The icon previously changed with the preset
+  (`home` / `away` / `frost guard` / `none`), which made the same room thermostat look like a
+  different device when it switched between scheduled and manual operation. `preset_mode`
+  and `hvac_action` remain separate state attributes, so the operating mode and the actual
+  heating activity stay independently available.
+
 ## [1.4.2] - 2026-12-25
 
 ### Fixed
